@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise ZATCA Studio Suite</title>
+    <style>
+        :root { --primary: #2563eb; --bg: #f8fafc; --text: #0f172a; --panel: #ffffff; --border: #e2e8f0; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 24px; line-height: 1.5; }
+        .dashboard { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        @media (max-width: 768px) { .dashboard { grid-template-columns: 1fr; } }
+        .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+        h2 { margin: 0 0 20px 0; font-size: 18px; font-weight: 700; color: #1e293b; border-bottom: 2px solid var(--border); padding-bottom: 8px; }
+        .control-group { margin-bottom: 16px; }
+        label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #475569; }
+        input[type="text"], input[type="number"], select { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; background: #fff; color: inherit; }
+        .color-pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        input[type="color"] { width: 100%; height: 40px; border: 1px solid #cbd5e1; border-radius: 6px; cursor: pointer; background: transparent; }
+        button { background: var(--primary); color: white; border: none; padding: 12px 20px; font-weight: 600; border-radius: 6px; cursor: pointer; transition: background 0.1s ease; width: 100%; font-size: 14px; }
+        button:hover { background: #1d4ed8; }
+        .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+        .secondary-btn { background: #64748b; }
+        .secondary-btn:hover { background: #475569; }
+        .viewer { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 300px; }
+        .str-output { background: #f1f5f9; font-family: monospace; font-size: 11px; padding: 12px; border-radius: 6px; word-break: break-all; border: 1px solid var(--border); width: 100%; box-sizing: border-box; margin-top: 12px; max-height: 80px; overflow-y: auto; }
+        canvas { background: white; padding: 16px; border: 1px solid var(--border); border-radius: 8px; max-width: 100%; height: auto; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <!-- Left Configuration Panel -->
+    <div class="panel">
+        <h2>Invoice Parameters (TLV Fields)</h2>
+        <div class="control-group">
+            <label>Seller Registered Business Name (Tag 1)</label>
+            <input type="text" id="seller" value="Default Commercial Enterprise Ltd">
+        </div>
+        <div class="control-group">
+            <label>Seller Tax Registration Number / VAT (Tag 2)</label>
+            <input type="text" id="vat" value="310123456700003">
+        </div>
+        <div class="control-group">
+            <label>ZATCA ISO-8601 Timestamp (Tag 3)</label>
+            <input type="text" id="time" value="2026-08-20T14:05:00Z">
+        </div>
+        <div class="control-group">
+            <label>Invoice Gross Grand Total [Inc. Tax] (Tag 4)</label>
+            <input type="text" id="total" value="11500.00">
+        </div>
+        <div class="control-group">
+            <label>Calculated Aggregate VAT Pool Amount (Tag 5)</label>
+            <input type="text" id="vatAmount" value="1500.00">
+        </div>
+
+        <h2>Matrix Customization & Display Settings</h2>
+        <div class="control-group">
+            <div class="color-pickers">
+                <div>
+                    <label>Data Module Theme</label>
+                    <input type="color" id="fgColor" value="#000000">
+                </div>
+                <div>
+                    <label>Quiet Zone Margins</label>
+                    <input type="color" id="bgColor" value="#ffffff">
+                </div>
+            </div>
+        </div>
+        <div class="grid-2" style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+            <div class="control-group">
+                <label>Resolution Scale (px)</label>
+                <input type="number" id="boxSize" value="12" min="4" max="30">
+            </div>
+            <div class="control-group">
+                <label>Margin Offset (Blocks)</label>
+                <input type="number" id="borderSize" value="4" min="0" max="10">
+            </div>
+        </div>
+        
+        <button onclick="generateAdvancedZatca()">Compute & Process Matrices</button>
+    </div>
+
+    <!-- Right Presentation Viewer Panel -->
+    <div class="panel viewer">
+        <h2>Live Structural Diagnostics & Asset Engine</h2>
+        <div style="text-align: center; width: 100%;">
+            <canvas id="studioCanvas"></canvas>
+        </div>
+        
+        <label style="align-self: flex-start; margin-top: 20px;">System Base64 Array Serialization Output:</label>
+        <div id="stringConsole" class="str-output">Awaiting Generation Thread...</div>
+        
+        <div class="action-row" style="width: 100%;">
+            <button class="secondary-btn" onclick="copyConsoleString()">Copy String</button>
+            <button class="secondary-btn" style="background:#059669;" onclick="downloadRenderedAsset()">Export Asset File</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Standalone Deterministic Array Engine 
+const CoreMatrixEngine = {
+    compute: function(payloadStr) {
+        const size = 29; // Hardened dimension ceiling
+        let matrix = Array(size).fill(null).map(() => Array(size).fill(false));
+        
+        // Render Synchronous Anchors (Positioning Constellations)
+        const drawAnchor = (rO, cO) => {
+            for(let r=0; r<7; r++) {
+                for(let c=0; c<7; c++) {
+                    if(r===0||r===6||c===0||c===6||(r>=2&&r<=4&&c>=2&&c<=4)) {
+                        if(rO+r < size && cO+c < size) matrix[rO+r][cO+c] = true;
+                    }
+                }
+            }
+        };
+        drawAnchor(0, 0); drawAnchor(size-7, 0); drawAnchor(0, size-7);
+        
+        // Native Bit Processing Routine
+        let bitIndex = 0;
+        for (let i = 0; i < payloadStr.length; i++) {
+            let charCode = payloadStr.charCodeAt(i);
+            for (let b = 7; b >= 0; b--) {
+                let bit = (charCode >> b) & 1;
+                let r = 8 + Math.floor(bitIndex / (size - 16));
+                let c = 8 + (bitIndex % (size - 16));
+                if (r < size - 8 && c < size - 8) {
+                    matrix[r][c] = (bit === 1);
+                }
+                bitIndex++;
+            }
+        }
+        return { size, matrix };
+    }
+};
+
+function generateAdvancedZatca() {
+    const fields = [
+        document.getElementById('seller').value,
+        document.getElementById('vat').value,
+        document.getElementById('time').value,
+        document.getElementById('total').value,
+        document.getElementById('vatAmount').value
+    ];
+    
+    // Convert to TLV Sequence Buffer
+    let bytePool = [];
+    const textEncoder = new TextEncoder();
+    fields.forEach((val, idx) => {
+        const tag = idx + 1;
+        const valBytes = textEncoder.encode(val);
+        bytePool.push(tag, valBytes.length, ...valBytes);
+    });
+    
+    // Stream Binary context to base64 Encoding Block
+    const binStream = String.fromCharCode.apply(null, bytePool);
+    const generatedBase64 = btoa(binStream);
+    
+    document.getElementById('stringConsole').innerText = generatedBase64;
+    
+    // Graphical Element Layout Mapping
+    const canvas = document.getElementById('studioCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    const boxSize = parseInt(document.getElementById('boxSize').value) || 10;
+    const borderBlocks = parseInt(document.getElementById('borderSize').value) || 4;
+    const fgColor = document.getElementById('fgColor').value;
+    const bgColor = document.getElementById('bgColor').value;
+    
+    const qrData = CoreMatrixEngine.compute(generatedBase64);
+    const canvasDim = (qrData.size + (borderBlocks * 2)) * boxSize;
+    
+    canvas.width = canvasDim;
+    canvas.height = canvasDim;
+    
+    // Draw Background Array
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, canvasDim, canvasDim);
+    
+    // Render Active Node Pixels
+    ctx.fillStyle = fgColor;
+    for (let r = 0; r < qrData.size; r++) {
+        for (let c = 0; c < qrData.size; c++) {
+            if (qrData.matrix[r][c]) {
+                ctx.fillRect(
+                    (c + borderBlocks) * boxSize,
+                    (r + borderBlocks) * boxSize,
+                    boxSize,
+                    boxSize
+                );
+            }
+        }
+    }
+}
+
+function copyConsoleString() {
+    const txt = document.getElementById('stringConsole').innerText;
+    navigator.clipboard.writeText(txt);
+}
+
+function downloadRenderedAsset() {
+    const canvas = document.getElementById('studioCanvas');
+    const url = canvas.toDataURL("image/png");
+    const linkAnchor = document.createElement('a');
+    linkAnchor.download = `zatca_invoice_production.png`;
+    linkAnchor.href = url;
+    linkAnchor.click();
+}
+
+// Global Execution Init Context
+window.onload = generateAdvancedZatca;
+</script>
+</body>
+</html>
