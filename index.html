@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZATCA QR Generator (No Login Required)</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background: #f4f6f9; }
+        .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h2 { margin-top: 0; color: #2c3e50; }
+        label { display: block; margin: 12px 0 4px; font-weight: bold; font-size: 14px; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        button { background: #27ae60; color: white; border: none; padding: 10px 15px; margin-top: 15px; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; }
+        button:hover { background: #219653; }
+        .output { margin-top: 20px; background: #2c3e50; color: #ecf0f1; padding: 15px; border-radius: 4px; word-break: break-all; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>ZATCA TLV Generator</h2>
+        <label>Seller Name</label>
+        <input type="text" id="seller" value="aa">
+        
+        <label>VAT Number</label>
+        <input type="text" id="vat" value="1234">
+        
+        <label>Timestamp</label>
+        <input type="text" id="time" value="2026-08-25 12:13:14">
+        
+        <label>Total Amount (with VAT)</label>
+        <input type="text" id="total" value="50000">
+        
+        <label>VAT Amount</label>
+        <input type="text" id="vatAmount" value="300">
+        
+        <button onclick="generateZatca()">Generate Base64 Payload</button>
+        
+        <div id="result" class="output" style="display:none;"></div>
+    </div>
+
+    <script>
+        function utf8Encode(str) {
+            return new TextEncoder().encode(str);
+        }
+
+        function generateZatca() {
+            const fields = [
+                document.getElementById('seller').value,
+                document.getElementById('vat').value,
+                document.getElementById('time').value,
+                document.getElementById('total').value,
+                document.getElementById('vatAmount').value
+            ];
+            
+            let tlvBytes = [];
+            
+            fields.forEach((value, index) => {
+                const tag = index + 1;
+                const valueBytes = utf8Encode(value);
+                const length = valueBytes.length;
+                
+                tlvBytes.push(tag);
+                tlvBytes.push(length);
+                tlvBytes.push(...valueBytes);
+            });
+            
+            const binaryString = String.fromCharCode.apply(null, tlvBytes);
+            const base64Result = btoa(binaryString);
+            
+            const resultDiv = document.getElementById('result');
+            resultDiv.style.display = 'block';
+            resultDiv.innerText = base64Result;
+        }
+    </script>
+</body>
+</html>
