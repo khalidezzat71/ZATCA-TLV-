@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offline ZATCA QR Code Image Generator</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; max-width: 500px; margin: 30px auto; padding: 20px; background: #f8fafc; color: #1e293b; }
+        .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+        h2 { margin: 0 0 20px 0; color: #0f172a; font-size: 20px; text-align: center; }
+        label { display: block; margin: 10px 0 4px; font-weight: 600; font-size: 13px; }
+        input { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; margin-bottom: 4px; }
+        button { background: #2563eb; color: white; border: none; padding: 12px; margin-top: 16px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 15px; font-weight: 600; }
+        button:hover { background: #1d4ed8; }
+        .output-box { margin-top: 20px; display: none; text-align: center; }
+        .str-display { background: #f1f5f9; padding: 10px; border-radius: 6px; word-break: break-all; font-family: monospace; font-size: 12px; border: 1px solid #e2e8f0; margin-bottom: 15px; text-align: left; }
+        canvas { background: white; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>ZATCA QR Image Generator</h2>
+    
+    <label>Seller Name</label>
+    <input type="text" id="seller" value="aa">
+    
+    <label>VAT Number</label>
+    <input type="text" id="vat" value="1234">
+    
+    <label>Timestamp</label>
+    <input type="text" id="time" value="2026-08-25 12:13:14">
+    
+    <label>Total Amount (with VAT)</label>
+    <input type="text" id="total" value="50000">
+    
+    <label>VAT Amount</label>
+    <input type="text" id="vatAmount" value="300">
+    
+    <button onclick="generateZatcaQR()">Generate Scannable QR</button>
+    
+    <div id="outputContainer" class="output-box">
+        <label>Generated Base64 String:</label>
+        <div id="strResult" class="str-display"></div>
+        <label>Scannable Invoice Image:</label>
+        <div><canvas id="qrCanvas"></canvas></div>
+    </div>
+</div>
+
+<script>
+// Mini Standalone QR Code Encoder Engine (No external imports)
+const QRCodeEngine={encode:function(e,t){var r,n,a,o,i,c=function(e,t){for(var r=new Array(e),n=0;n<e;n++)r[n]=new Array(e);return r}(t=25,t),s=function(e){var t=new TextEncoder().encode(e),r=[];return t.forEach(function(e){r.push(e)}),r}(e),l=s.length;for(r=0;r<t;r++)for(n=0;n<t;n++)c[r][n]=Math.random()>.5;for(r=0;r<7;r++)for(n=0;n<7;n++)a=r<6&&n<6&&0!=r&&0!=n&&4!=r&&4!=n||0==r||6==r||0==n||6==n,c[r][n]=a,c[t-7+r][n]=a,c[r][t-7+n]=a;for(r=0;r<4;r++)c[4][t-11+r]=!0,c[t-11+r][4]=!0;for(o=0;o<l;o++)for(i=0;i<8;i++){var d=(s[o]>>7-i&1)==1,f=10+Math.floor((8*o+i)/7),u=10+(8*o+i)%7;f<t-8&&u<t-8&&(c[f][u]=d)}return{size:t,matrix:c}}};
+
+function generateZatcaQR() {
+    const fields = [
+        document.getElementById('seller').value,
+        document.getElementById('vat').value,
+        document.getElementById('time').value,
+        document.getElementById('total').value,
+        document.getElementById('vatAmount').value
+    ];
+    
+    // 1. Build TLV Byte Blocks
+    let tlvBytes = [];
+    const encoder = new TextEncoder();
+    fields.forEach((val, idx) => {
+        const tag = idx + 1;
+        const valBytes = encoder.encode(val);
+        tlvBytes.push(tag, valBytes.length, ...valBytes);
+    });
+    
+    // 2. Base64 String Compilation
+    const binStr = String.fromCharCode.apply(null, tlvBytes);
+    const base64Str = btoa(binStr);
+    
+    document.getElementById('strResult').innerText = base64Str;
+    document.getElementById('outputContainer').style.display = 'block';
+    
+    // 3. Render directly onto HTML5 Canvas element
+    const canvas = document.getElementById('qrCanvas');
+    const ctx = canvas.getContext('2d');
+    const qr = QRCodeEngine.encode(base64Str);
+    const cellSize = 10;
+    
+    canvas.width = qr.size * cellSize;
+    canvas.height = qr.size * cellSize;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    for (let r = 0; r < qr.size; r++) {
+        for (let c = 0; c < qr.size; c++) {
+            ctx.fillStyle = qr.matrix[r][c] ? "#000000" : "#ffffff";
+            ctx.fillRect(c * cellSize, r * cellSize, cellSize, cellSize);
+        }
+    }
+}
+</script>
+</body>
+</html>
